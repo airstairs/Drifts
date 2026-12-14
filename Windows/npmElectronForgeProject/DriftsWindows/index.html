@@ -1,0 +1,1738 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Drifts // </title>
+  <style>
+    /* ==========================================================================
+       CSS RESET & CYBERPUNK TOKYO THEME TOKENS
+       ========================================================================== */
+    :root {
+      --bg-void: #05030d;
+      --bg-panel: rgba(11, 8, 28, 0.82);
+      --bg-panel-solid: #0c0920;
+      --neon-cyan: #00f3ff;
+      --neon-magenta: #ff1e8a;
+      --neon-amber: #ffbe0b;
+      --neon-green: #00ff9d;
+      --neon-purple: #9d4edd;
+      --text-main: #f3f6ff;
+      --text-dim: #7b84a8;
+      --border-glow: rgba(0, 243, 255, 0.35);
+      --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'SFMono-Regular', Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-void);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      user-select: none;
+    }
+
+    /* Fullscreen Interactive Canvas */
+    #highwayCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      cursor: default;
+    }
+
+    /* Subtle Vignette Overlay for Night Tokyo Atmosphere */
+    .crt-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 45%, transparent 55%, rgba(3, 1, 10, 0.65) 100%);
+    }
+
+    /* ==========================================================================
+       TOP SIGNS TOGGLE BUTTON (ONLY TOP MAIN-SCREEN CONTROL)
+       ========================================================================== */
+    .hud-header {
+      position: fixed;
+      top: 16px;
+      right: 20px;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      background: rgba(11, 8, 28, 0.9);
+      border: 1px solid var(--border-glow);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      border-radius: 14px;
+      padding: 10px 15px;
+      color: var(--text-main);
+      font-size: 0.84rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+      will-change: transform;
+    }
+
+    .hud-pill:hover {
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 16px rgba(0, 243, 255, 0.35);
+      transform: translateY(-1px);
+    }
+
+    .hud-pill:active {
+      transform: scale(0.96);
+    }
+
+    .counter-badge {
+      background: rgba(0, 243, 255, 0.16);
+      color: var(--neon-cyan);
+      border: 1px solid rgba(0, 243, 255, 0.4);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+
+    /* ==========================================================================
+       FLOATING '+' ACTION BUTTON (ONLY BOTTOM MAIN-SCREEN BUTTON)
+       ========================================================================== */
+    .bottom-bar {
+      position: fixed;
+      bottom: 20px;
+      right: 22px;
+      z-index: 10;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    /* Tactile Neon '+' Button */
+    .fab-add {
+      pointer-events: auto;
+      width: 64px;
+      height: 64px;
+      border-radius: 21px;
+      border: 2px solid var(--neon-cyan);
+      background: radial-gradient(circle at 30% 30%, rgba(0, 243, 255, 0.32), rgba(11, 8, 28, 0.94));
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(0, 243, 255, 0.4);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+      will-change: transform;
+    }
+
+    .fab-add:hover {
+      transform: scale(1.08) rotate(90deg);
+      border-color: var(--neon-magenta);
+      box-shadow:
+        0 0 32px rgba(255, 30, 138, 0.65),
+        0 0 60px rgba(0, 243, 255, 0.35),
+        inset 0 0 16px rgba(255, 30, 138, 0.45);
+    }
+
+    .fab-add:active {
+      transform: scale(0.95);
+    }
+
+    .fab-add svg {
+      width: 30px;
+      height: 30px;
+      stroke: currentColor;
+      stroke-width: 2.6;
+      filter: drop-shadow(0 0 6px var(--neon-cyan));
+    }
+
+    /* ==========================================================================
+       COLLAPSIBLE TODO DRAWER (HIGHWAY MANIFEST)
+       ========================================================================== */
+    .drawer-panel {
+      position: fixed;
+      top: 72px;
+      right: 20px;
+      width: min(360px, calc(100vw - 40px));
+      max-height: calc(100vh - 165px);
+      z-index: 15;
+      background: rgba(10, 7, 26, 0.96);
+      border: 1px solid rgba(0, 243, 255, 0.4);
+      border-radius: 18px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform-origin: top right;
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+      transition: opacity 0.14s ease-out, transform 0.14s ease-out;
+      will-change: transform, opacity;
+    }
+
+    .drawer-panel.hidden {
+      opacity: 0;
+      transform: translate3d(0, -8px, 0) scale(0.97);
+      pointer-events: none;
+    }
+
+    .drawer-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .drawer-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--neon-cyan);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-clear-all {
+      background: rgba(255, 30, 138, 0.14);
+      border: 1px solid rgba(255, 30, 138, 0.45);
+      color: #ff69b4;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-clear-all:hover {
+      background: rgba(255, 30, 138, 0.28);
+      color: #fff;
+    }
+
+    .todo-list-scroll {
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .todo-list-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .todo-list-scroll::-webkit-scrollbar-thumb {
+      background: rgba(0, 243, 255, 0.3);
+      border-radius: 999px;
+    }
+
+    .todo-item-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      transition: all 0.18s ease;
+    }
+
+    .todo-item-row:hover {
+      background: rgba(255, 255, 255, 0.07);
+      border-color: rgba(0, 243, 255, 0.3);
+    }
+
+    .todo-item-row.completed {
+      opacity: 0.55;
+      border-color: rgba(255, 255, 255, 0.04);
+    }
+
+    .sign-color-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .todo-check-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1.5px solid rgba(0, 243, 255, 0.6);
+      background: transparent;
+      color: var(--neon-green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 0.8rem;
+      transition: all 0.15s ease;
+    }
+
+    .todo-item-row.completed .todo-check-btn {
+      background: rgba(0, 255, 157, 0.18);
+      border-color: var(--neon-green);
+    }
+
+    .todo-text-label {
+      flex: 1;
+      font-size: 0.86rem;
+      line-height: 1.35;
+      word-break: break-word;
+      cursor: pointer;
+    }
+
+    .todo-item-row.completed .todo-text-label {
+      text-decoration: line-through;
+      color: var(--text-dim);
+    }
+
+    .todo-del-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    .todo-del-btn:hover {
+      color: var(--neon-magenta);
+      background: rgba(255, 30, 138, 0.14);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 26px 14px;
+      color: var(--text-dim);
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+
+    /* ==========================================================================
+       CYBERPUNK INPUT OVERLAY MODAL (ADD NEW ROAD SIGN)
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(4, 2, 12, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 1;
+      transition: opacity 0.14s ease-out;
+      will-change: opacity;
+    }
+
+    .modal-backdrop.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      background: linear-gradient(160deg, rgba(16, 12, 40, 0.98), rgba(8, 6, 22, 0.99));
+      border: 1.5px solid var(--neon-cyan);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 22px rgba(0, 243, 255, 0.22);
+      border-radius: 20px;
+      padding: 22px;
+      transform: translate3d(0, 0, 0) scale(1);
+      transition: transform 0.15s cubic-bezier(0.2, 0.9, 0.3, 1);
+      will-change: transform;
+    }
+
+    .modal-backdrop.hidden .modal-card {
+      transform: translate3d(0, 10px, 0) scale(0.97);
+    }
+
+    .modal-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .modal-tag {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.12em;
+      color: var(--neon-cyan);
+      text-transform: uppercase;
+    }
+
+    .modal-close {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-dim);
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-close:hover {
+      color: #fff;
+      border-color: var(--neon-magenta);
+    }
+
+    .neon-input {
+      width: 100%;
+      background: rgba(3, 2, 10, 0.85);
+      border: 1.5px solid rgba(0, 243, 255, 0.45);
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 1rem;
+      color: #fff;
+      font-family: var(--font-ui);
+      outline: none;
+      box-shadow: inset 0 0 12px rgba(0, 243, 255, 0.1);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .neon-input:focus {
+      border-color: var(--neon-magenta);
+      box-shadow: 0 0 18px rgba(255, 30, 138, 0.35), inset 0 0 10px rgba(255, 30, 138, 0.15);
+    }
+
+    .neon-input::placeholder {
+      color: #5d668c;
+    }
+
+    .color-picker-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 14px;
+      gap: 12px;
+    }
+
+    .color-swatches {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .swatch-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+
+    .swatch-btn:hover {
+      transform: scale(1.12);
+    }
+
+    .swatch-btn.selected {
+      border-color: #ffffff;
+      transform: scale(1.15);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 18px;
+    }
+
+    .btn-submit-sign {
+      background: linear-gradient(135deg, rgba(0, 243, 255, 0.25), rgba(255, 30, 138, 0.25));
+      border: 1.5px solid var(--neon-cyan);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.86rem;
+      letter-spacing: 0.06em;
+      padding: 11px 18px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+
+    .btn-submit-sign:hover {
+      border-color: var(--neon-magenta);
+      transform: translateY(-1px);
+    }
+
+    .btn-submit-sign:active {
+      transform: scale(0.97);
+    }
+
+    /* Landscape Compact Height Adjustments */
+    @media (max-height: 500px) {
+      .hud-header {
+        top: 10px;
+        right: 16px;
+      }
+      .hud-pill {
+        padding: 7px 12px;
+        font-size: 0.78rem;
+      }
+      .drawer-panel {
+        top: 56px;
+        max-height: calc(100vh - 135px);
+      }
+      .bottom-bar {
+        bottom: 14px;
+        right: 18px;
+      }
+      .fab-add {
+        width: 54px;
+        height: 54px;
+        border-radius: 17px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Fullscreen Night Neon Tokyo Expressway Canvas -->
+  <canvas id="highwayCanvas"></canvas>
+  <div class="crt-overlay"></div>
+
+  <!-- Signs Drawer Toggle Button -->
+  <header class="hud-header">
+    <button id="btnDrawerToggle" class="hud-pill" aria-label="Toggle Highway Signs List">
+      <span>SIGNS</span>
+      <span id="todoCountBadge" class="counter-badge">0</span>
+    </button>
+  </header>
+
+  <!-- Collapsible Todo Drawer -->
+  <aside id="todoDrawer" class="drawer-panel hidden" aria-label="Todo Road Signs List">
+    <div class="drawer-header">
+      <div class="drawer-title">
+        <span>🛣️ HIGHWAY SIGNS</span>
+      </div>
+      <button id="btnClearAll" class="btn-clear-all">CLEAR ALL</button>
+    </div>
+    <div id="todoListContainer" class="todo-list-scroll"></div>
+  </aside>
+
+  <!-- Floating '+' Action Button -->
+  <div class="bottom-bar">
+    <button id="btnAddTodo" class="fab-add" aria-label="Add new todo road sign">
+      <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Add New Todo Road Sign Modal -->
+  <div id="addModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalHeading">
+    <div class="modal-card">
+      <div class="modal-top">
+        <span id="modalHeading" class="modal-tag">NEW EXPRESSWAY SIGN // 新規標識</span>
+        <button id="btnCloseModal" class="modal-close" aria-label="Close modal">✕</button>
+      </div>
+
+      <form id="addTodoForm">
+        <input
+          id="todoInput"
+          class="neon-input"
+          type="text"
+          maxlength="48"
+          placeholder="Enter todo and press Enter..."
+          autocomplete="off"
+          required
+        />
+
+        <div class="color-picker-row">
+          <span style="font-size: 0.76rem; color: var(--text-dim);">SIGN COLOR</span>
+          <div class="color-swatches" id="colorSwatches"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="submit" class="btn-submit-sign">ADD SIGN ↵</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * DRIFTS // NIGHT NEON TOKYO SCROLLING TODO PROTOTYPE
+     * Landscape-first perspective expressway with localStorage sign persistence
+     * ============================================================================
+     */
+    (function () {
+      'use strict';
+
+      // --------------------------------------------------------------------------
+      // 1. CONSTANTS, NEON PALETTES & LOCAL STORAGE KEYS
+      // --------------------------------------------------------------------------
+      const STORAGE_KEY = 'drifts_tokyo_signs_v2';
+      const THEME_STORAGE_KEY = 'drifts_selected_theme_v1';
+
+      const NEON_THEMES = [
+        { id: 'cyan',    name: 'Shinjuku Cyan',   hex: '#00f3ff', bg: 'rgba(0, 28, 42, 0.90)',  jp: '新宿出口' },
+        { id: 'magenta', name: 'Shibuya Pink',    hex: '#ff1e8a', bg: 'rgba(42, 6, 26, 0.90)',  jp: '渋谷方面' },
+        { id: 'amber',   name: 'Ginza Gold',      hex: '#ffbe0b', bg: 'rgba(38, 26, 4, 0.90)',  jp: '銀座本線' },
+        { id: 'green',   name: 'Akihabara Mint',  hex: '#00ff9d', bg: 'rgba(4, 34, 22, 0.90)',  jp: '秋葉原線' },
+        { id: 'purple',  name: 'Roppongi Violet', hex: '#b565ff', bg: 'rgba(26, 10, 44, 0.90)', jp: '六本木環状' }
+      ];
+
+      // --------------------------------------------------------------------------
+      // 2. APPLICATION STATE
+      // --------------------------------------------------------------------------
+      let todos = [];
+      let selectedThemeId = 'cyan';
+      const CRUISE_VELOCITY = 165; // Smooth continuous forward speed along C1 loop
+      let worldDistance = 0;       // Continuous forward distance along the C1 loop
+      let lastTimestamp = 0;
+      let hitboxes = [];           // Interactive screen-space rectangles for clicking signs
+      let hoveredSignId = null;
+
+      // --------------------------------------------------------------------------
+      // 2B. OFFLINE WEB AUDIO API RAIN SOUND ENGINE (ZERO EXTERNAL ASSETS)
+      // --------------------------------------------------------------------------
+      const rainAudio = {
+        ctx: null,
+        masterGain: null,
+        bedFilter: null,
+        patterTimer: null,
+        ready: false
+      };
+
+      function createNoiseBuffer(audioCtx, seconds, mode) {
+        const length = Math.max(1, Math.floor(audioCtx.sampleRate * seconds));
+        const buffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+
+        // Pink-ish / warm noise accumulation for soft nocturnal rain without harsh hiss
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        let lastOut = 0;
+
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          if (mode === 'patter') {
+            // Sparse soft droplet bursts inside buffer
+            const burst = Math.random() < 0.0045 ? (Math.random() * 2 - 1) * 0.9 : white * 0.04;
+            lastOut = (lastOut + 0.08 * burst) / 1.08;
+            data[i] = lastOut * 2.2;
+          } else {
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.032;
+            b6 = white * 0.115926;
+          }
+        }
+        return buffer;
+      }
+
+      function scheduleSoftDroplets(audioCtx, destination) {
+        if (rainAudio.patterTimer !== null) return;
+
+        // Lightweight periodic soft rain droplet/patter ticks on budget devices
+        rainAudio.patterTimer = window.setInterval(() => {
+          if (!rainAudio.ready || !audioCtx || audioCtx.state !== 'running') return;
+          try {
+            const now = audioCtx.currentTime;
+            const dropCount = 1 + (Math.random() > 0.65 ? 1 : 0);
+
+            for (let d = 0; d < dropCount; d++) {
+              const startAt = now + d * 0.055 + Math.random() * 0.04;
+              const osc = audioCtx.createOscillator();
+              const gain = audioCtx.createGain();
+
+              osc.type = 'sine';
+              const baseFreq = 920 + Math.random() * 1450;
+              osc.frequency.setValueAtTime(baseFreq, startAt);
+              osc.frequency.exponentialRampToValueAtTime(340 + Math.random() * 240, startAt + 0.045);
+
+              const peak = 0.008 + Math.random() * 0.012;
+              gain.gain.setValueAtTime(0.0001, startAt);
+              gain.gain.linearRampToValueAtTime(peak, startAt + 0.006);
+              gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.055);
+
+              osc.connect(gain);
+              gain.connect(destination);
+
+              osc.start(startAt);
+              osc.stop(startAt + 0.06);
+            }
+          } catch (_) {
+            // Ignore transient audio scheduling errors
+          }
+        }, 190);
+      }
+
+      function initOfflineRainAudio() {
+        if (rainAudio.ready) {
+          if (rainAudio.ctx && rainAudio.ctx.state === 'suspended') {
+            rainAudio.ctx.resume().catch(() => {});
+          }
+          return;
+        }
+
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+
+        try {
+          const ctxAudio = new AudioCtx();
+          const masterGain = ctxAudio.createGain();
+          masterGain.gain.setValueAtTime(0.42, ctxAudio.currentTime);
+
+          // Continuous rain bed (filtered pink noise loop)
+          const bedBuffer = createNoiseBuffer(ctxAudio, 3.0, 'bed');
+          const bedSource = ctxAudio.createBufferSource();
+          bedSource.buffer = bedBuffer;
+          bedSource.loop = true;
+
+          const bedFilter = ctxAudio.createBiquadFilter();
+          bedFilter.type = 'lowpass';
+          bedFilter.frequency.setValueAtTime(1180, ctxAudio.currentTime);
+          bedFilter.Q.setValueAtTime(0.65, ctxAudio.currentTime);
+
+          const bedGain = ctxAudio.createGain();
+          bedGain.gain.setValueAtTime(0.65, ctxAudio.currentTime);
+
+          bedSource.connect(bedFilter);
+          bedFilter.connect(bedGain);
+          bedGain.connect(masterGain);
+
+          // Soft patter texture layer (bandpass-filtered droplet noise loop)
+          const patterBuffer = createNoiseBuffer(ctxAudio, 2.5, 'patter');
+          const patterSource = ctxAudio.createBufferSource();
+          patterSource.buffer = patterBuffer;
+          patterSource.loop = true;
+
+          const patterFilter = ctxAudio.createBiquadFilter();
+          patterFilter.type = 'bandpass';
+          patterFilter.frequency.setValueAtTime(2150, ctxAudio.currentTime);
+          patterFilter.Q.setValueAtTime(1.1, ctxAudio.currentTime);
+
+          const patterGain = ctxAudio.createGain();
+          patterGain.gain.setValueAtTime(0.28, ctxAudio.currentTime);
+
+          patterSource.connect(patterFilter);
+          patterFilter.connect(patterGain);
+          patterGain.connect(masterGain);
+
+          masterGain.connect(ctxAudio.destination);
+
+          bedSource.start();
+          patterSource.start();
+
+          if (ctxAudio.state === 'suspended') {
+            ctxAudio.resume().catch(() => {});
+          }
+
+          rainAudio.ctx = ctxAudio;
+          rainAudio.masterGain = masterGain;
+          rainAudio.bedFilter = bedFilter;
+          rainAudio.ready = true;
+
+          scheduleSoftDroplets(ctxAudio, masterGain);
+        } catch (err) {
+          console.warn('Web Audio rain synthesis unavailable:', err);
+        }
+      }
+
+      // Synchronous immediate rain audio start/resume helper invoked before everything else
+      function ensureRainSoundStartedFirst() {
+        initOfflineRainAudio();
+        if (rainAudio.ctx && rainAudio.ctx.state === 'suspended') {
+          try {
+            rainAudio.ctx.resume();
+          } catch (_) {
+            // Ignore resume errors on restricted contexts
+          }
+        }
+      }
+
+      // Register immediate first-gesture sound triggers before UI/canvas/loop setup
+      window.addEventListener('pointerdown', ensureRainSoundStartedFirst, { capture: true, passive: true });
+      window.addEventListener('touchstart', ensureRainSoundStartedFirst, { capture: true, passive: true });
+      window.addEventListener('keydown', ensureRainSoundStartedFirst, { capture: true, passive: true });
+      window.addEventListener('click', ensureRainSoundStartedFirst, { capture: true, passive: true });
+
+      // Attempt immediate rain sound initialization right away before anything else runs
+      ensureRainSoundStartedFirst();
+
+      function updateRainAudioMotion(nowMs) {
+        if (!rainAudio.ready || !rainAudio.ctx || !rainAudio.bedFilter) return;
+        try {
+          // Subtle low-pass modulation synced with highway sway/motion
+          const motionWave = Math.sin(worldDistance * 0.0045) * 140 + Math.sin(nowMs * 0.0007) * 90;
+          const targetFreq = Math.max(720, Math.min(1650, 1180 + motionWave));
+          rainAudio.bedFilter.frequency.setTargetAtTime(targetFreq, rainAudio.ctx.currentTime, 0.12);
+        } catch (_) {
+          // Ignore parameter update issues
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // 3. DOM REFERENCES
+      // --------------------------------------------------------------------------
+      const canvas = document.getElementById('highwayCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const btnAddTodo = document.getElementById('btnAddTodo');
+      const addModal = document.getElementById('addModal');
+      const btnCloseModal = document.getElementById('btnCloseModal');
+      const addTodoForm = document.getElementById('addTodoForm');
+      const todoInput = document.getElementById('todoInput');
+      const colorSwatches = document.getElementById('colorSwatches');
+
+      const btnDrawerToggle = document.getElementById('btnDrawerToggle');
+      const todoDrawer = document.getElementById('todoDrawer');
+      const todoListContainer = document.getElementById('todoListContainer');
+      const btnClearAll = document.getElementById('btnClearAll');
+      const todoCountBadge = document.getElementById('todoCountBadge');
+
+      // --------------------------------------------------------------------------
+      // 4. STORAGE & TODO CRUD OPERATIONS (START EMPTY, PERSIST EVERYTHING)
+      // --------------------------------------------------------------------------
+      function loadTodos() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              return parsed.filter(item => item && typeof item.text === 'string');
+            }
+          }
+        } catch (err) {
+          console.warn('Could not load saved todos:', err);
+        }
+        return [];
+      }
+
+      function saveTodos() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+        } catch (err) {
+          console.warn('Could not persist todos:', err);
+        }
+      }
+
+      function loadSelectedTheme() {
+        try {
+          const saved = localStorage.getItem(THEME_STORAGE_KEY);
+          if (saved && NEON_THEMES.some(t => t.id === saved)) {
+            return saved;
+          }
+        } catch (err) {
+          console.warn('Could not load selected theme:', err);
+        }
+        return 'cyan';
+      }
+
+      function saveSelectedTheme(themeId) {
+        try {
+          localStorage.setItem(THEME_STORAGE_KEY, themeId);
+        } catch (err) {
+          console.warn('Could not persist selected theme:', err);
+        }
+      }
+
+      function addTodoItem(text, themeId) {
+        const clean = text.trim();
+        if (!clean) return;
+
+        const newTodo = {
+          id: 'todo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          text: clean,
+          completed: false,
+          themeId: themeId || selectedThemeId
+        };
+
+        todos.push(newTodo);
+        saveTodos();
+        renderTodoDrawer();
+        updateHudCounters();
+      }
+
+      function toggleTodoCompleted(id) {
+        const item = todos.find(t => t.id === id);
+        if (!item) return;
+        item.completed = !item.completed;
+        saveTodos();
+        renderTodoDrawer();
+        updateHudCounters();
+      }
+
+      function deleteTodoItem(id) {
+        todos = todos.filter(t => t.id !== id);
+        saveTodos();
+        renderTodoDrawer();
+        updateHudCounters();
+      }
+
+      function clearAllTodos() {
+        todos = [];
+        saveTodos();
+        renderTodoDrawer();
+        updateHudCounters();
+      }
+
+      // --------------------------------------------------------------------------
+      // 5. UI RENDERING (DRAWER, SWATCHES, COUNTER)
+      // --------------------------------------------------------------------------
+      function initColorSwatches() {
+        colorSwatches.innerHTML = '';
+        NEON_THEMES.forEach(theme => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'swatch-btn' + (theme.id === selectedThemeId ? ' selected' : '');
+          btn.style.backgroundColor = theme.hex;
+          btn.style.boxShadow = `0 0 10px ${theme.hex}`;
+          btn.title = theme.name;
+          btn.addEventListener('click', () => {
+            selectedThemeId = theme.id;
+            saveSelectedTheme(selectedThemeId);
+            document.querySelectorAll('.swatch-btn').forEach(el => el.classList.remove('selected'));
+            btn.classList.add('selected');
+            todoInput.focus();
+          });
+          colorSwatches.appendChild(btn);
+        });
+      }
+
+      function renderTodoDrawer() {
+        todoListContainer.innerHTML = '';
+
+        if (todos.length === 0) {
+          todoListContainer.innerHTML = `
+            <div class="empty-state">
+              No road signs yet.<br/>
+              Tap <b>+</b> and press <b>Enter</b> to add your first sign.
+            </div>
+          `;
+          return;
+        }
+
+        todos.forEach((todo, index) => {
+          const theme = NEON_THEMES.find(t => t.id === todo.themeId) || NEON_THEMES[0];
+          const row = document.createElement('div');
+          row.className = 'todo-item-row' + (todo.completed ? ' completed' : '');
+
+          const dot = document.createElement('span');
+          dot.className = 'sign-color-dot';
+          dot.style.backgroundColor = todo.completed ? '#556' : theme.hex;
+          dot.style.boxShadow = todo.completed ? 'none' : `0 0 8px ${theme.hex}`;
+
+          const checkBtn = document.createElement('button');
+          checkBtn.type = 'button';
+          checkBtn.className = 'todo-check-btn';
+          checkBtn.innerHTML = todo.completed ? '✓' : '';
+          checkBtn.title = 'Toggle Complete';
+          checkBtn.addEventListener('click', () => toggleTodoCompleted(todo.id));
+
+          const label = document.createElement('span');
+          label.className = 'todo-text-label';
+          label.textContent = `#${index + 1}  ${todo.text}`;
+          label.addEventListener('click', () => toggleTodoCompleted(todo.id));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'todo-del-btn';
+          delBtn.innerHTML = '✕';
+          delBtn.title = 'Remove Sign';
+          delBtn.addEventListener('click', () => deleteTodoItem(todo.id));
+
+          row.append(dot, checkBtn, label, delBtn);
+          todoListContainer.appendChild(row);
+        });
+      }
+
+      function updateHudCounters() {
+        todoCountBadge.textContent = todos.length;
+      }
+
+      function openAddModal() {
+        addModal.classList.remove('hidden');
+        todoInput.value = '';
+        setTimeout(() => todoInput.focus(), 30);
+      }
+
+      function closeAddModal() {
+        addModal.classList.add('hidden');
+        todoInput.blur();
+      }
+
+      // --------------------------------------------------------------------------
+      // 6. PROCEDURAL TOKYO SKYLINE & AMBIENT PARTICLES
+      // --------------------------------------------------------------------------
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+
+      const skylineBuildings = [];
+      const rainStreaks = [];
+      const kanjiBillboards = ['東京', '渋谷', '新宿', '深夜', '高速', 'ネオン', '環状線', '未来'];
+
+      function initSkyline() {
+        skylineBuildings.length = 0;
+        const count = 48;
+        for (let i = 0; i < count; i++) {
+          const normX = (i / count) * 2.4 - 1.2;
+          const isTower = i % 11 === 4;
+          const bWidth = isTower ? 0.044 : 0.034 + (Math.sin(i * 7.3) * 0.5 + 0.5) * 0.052;
+          const bHeight = isTower
+            ? 0.34
+            : 0.08 + (Math.cos(i * 3.7) * 0.5 + 0.5) * 0.19;
+          const accent = NEON_THEMES[i % NEON_THEMES.length].hex;
+          const kanji = kanjiBillboards[i % kanjiBillboards.length];
+
+          skylineBuildings.push({
+            normX,
+            bWidth,
+            bHeight,
+            isTower,
+            accent,
+            kanji,
+            hasSign: i % 3 === 0,
+            seed: i * 19.7
+          });
+        }
+
+        rainStreaks.length = 0;
+        for (let i = 0; i < 65; i++) {
+          rainStreaks.push({
+            x: Math.random(),
+            y: Math.random(),
+            len: 10 + Math.random() * 18,
+            speed: 0.45 + Math.random() * 0.55
+          });
+        }
+      }
+
+      function resizeCanvas() {
+        // Cap DPR at 1.5 for smoother frame rates on budget/low-RAM devices
+        dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        width = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 800);
+        height = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 450);
+        canvas.width = Math.max(1, Math.floor(width * dpr));
+        canvas.height = Math.max(1, Math.floor(height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      // --------------------------------------------------------------------------
+      // 7. 3D PERSPECTIVE PROJECTION HELPERS
+      // --------------------------------------------------------------------------
+      function projectPoint(x3d, y3d, z3d, horizonY, centerX, fov) {
+        const safeZ = Math.max(Number.isFinite(z3d) ? z3d : 40, 8);
+        const scale = Math.max(0.01, fov / safeZ);
+        return {
+          x: centerX + x3d * scale,
+          y: horizonY - y3d * scale,
+          scale
+        };
+      }
+
+      // --------------------------------------------------------------------------
+      // 8. MAIN RENDER PIPELINE (LANDSCAPE EXPRESSWAY + SIGNS + LO-FI RADIO HUD)
+      // --------------------------------------------------------------------------
+      function renderFrame(timestamp) {
+        try {
+          if (width <= 1 || height <= 1) {
+            resizeCanvas();
+          }
+
+          const nowMs = Number.isFinite(timestamp) ? timestamp : performance.now();
+          let dt = (nowMs - (lastTimestamp || nowMs)) / 1000;
+          lastTimestamp = nowMs;
+
+          if (!Number.isFinite(dt) || dt <= 0) {
+            dt = 0.016;
+          } else if (dt > 0.05) {
+            dt = 0.05;
+          }
+
+          worldDistance = (worldDistance + CRUISE_VELOCITY * dt) % 10000000;
+          if (!Number.isFinite(worldDistance)) worldDistance = 0;
+
+          // Wide landscape perspective composition
+          const swayX = Math.sin(worldDistance * 0.0045) * (width * 0.012);
+          const centerX = width * 0.5 + swayX;
+          const horizonY = height * 0.45;
+          const fov = Math.max(140, Math.min(width * 0.64, height * 0.72));
+
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, width, height);
+
+          drawNightSky(horizonY, centerX);
+          drawTokyoSkyline(horizonY, centerX, swayX);
+          drawExpresswayRoad(horizonY, centerX, fov);
+          drawTodoRoadSigns(horizonY, centerX, fov);
+          drawLofiRadioAndCarHud(centerX, nowMs);
+          drawAtmosphereEffects(dt, centerX, horizonY);
+          updateRainAudioMotion(nowMs);
+        } catch (err) {
+          console.warn('Render frame recovered:', err);
+        } finally {
+          requestAnimationFrame(renderFrame);
+        }
+      }
+
+      function drawNightSky(horizonY, centerX) {
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY + 30);
+        skyGrad.addColorStop(0, '#04020b');
+        skyGrad.addColorStop(0.55, '#0b0624');
+        skyGrad.addColorStop(0.88, '#1d0b3b');
+        skyGrad.addColorStop(1, '#3b1254');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, width, horizonY + 30);
+
+        const hazeGrad = ctx.createRadialGradient(
+          centerX, horizonY, 10,
+          centerX, horizonY, width * 0.68
+        );
+        hazeGrad.addColorStop(0, 'rgba(255, 30, 138, 0.34)');
+        hazeGrad.addColorStop(0.45, 'rgba(0, 243, 255, 0.14)');
+        hazeGrad.addColorStop(1, 'rgba(5, 3, 13, 0)');
+        ctx.fillStyle = hazeGrad;
+        ctx.fillRect(0, horizonY - height * 0.35, width, height * 0.45);
+      }
+
+      function drawTokyoSkyline(horizonY, centerX, swayX) {
+        skylineBuildings.forEach(b => {
+          const bx = centerX + b.normX * width * 0.62 - swayX * 0.45;
+          const bw = b.bWidth * width;
+          const bh = Math.min(horizonY * 0.85, b.bHeight * height);
+          const by = horizonY - bh;
+
+          ctx.fillStyle = '#070516';
+          ctx.fillRect(bx - bw / 2, by, bw, bh + 4);
+
+          ctx.strokeStyle = 'rgba(0, 243, 255, 0.12)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx - bw / 2, by, bw, bh);
+
+          if (b.isTower) {
+            const spireH = Math.min(by - 12, bh * 0.32);
+            if (spireH > 6) {
+              ctx.beginPath();
+              ctx.moveTo(bx, by - spireH);
+              ctx.lineTo(bx - bw * 0.25, by);
+              ctx.lineTo(bx + bw * 0.25, by);
+              ctx.closePath();
+              ctx.fillStyle = '#0a061e';
+              ctx.fill();
+
+              ctx.strokeStyle = '#ff1e8a';
+              ctx.lineWidth = 1.5;
+              ctx.stroke();
+
+              const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.006);
+              ctx.fillStyle = `rgba(255, 30, 138, ${0.4 + pulse * 0.6})`;
+              ctx.beginPath();
+              ctx.arc(bx, by - spireH - 1, 2.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          ctx.fillStyle = 'rgba(180, 210, 255, 0.09)';
+          const rows = Math.floor(bh / 14);
+          for (let r = 1; r < rows; r += 2) {
+            if ((r + Math.floor(b.seed)) % 3 === 0) {
+              ctx.fillRect(bx - bw * 0.32, by + r * 14, bw * 0.64, 2);
+            }
+          }
+
+          if (b.hasSign && bw > 20) {
+            const signW = Math.min(16, bw * 0.44);
+            const signH = Math.min(54, bh * 0.52);
+            const sx = bx + bw * 0.2;
+            const sy = by + bh * 0.16;
+
+            ctx.save();
+            ctx.fillStyle = 'rgba(8, 5, 22, 0.85)';
+            ctx.strokeStyle = b.accent;
+            ctx.lineWidth = 1;
+            ctx.fillRect(sx, sy, signW, signH);
+            ctx.strokeRect(sx, sy, signW, signH);
+
+            ctx.fillStyle = b.accent;
+            ctx.font = `bold ${Math.max(8, Math.floor(signW * 0.65))}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const chars = b.kanji.split('');
+            chars.forEach((ch, idx) => {
+              ctx.fillText(ch, sx + signW / 2, sy + (signH / (chars.length + 1)) * (idx + 1));
+            });
+            ctx.restore();
+          }
+        });
+      }
+
+      function drawExpresswayRoad(horizonY, centerX, fov) {
+        const roadHalfWidth = 230;
+        const nearZ = 20;
+        const farZ = 1150;
+
+        const nearLeft = projectPoint(-roadHalfWidth, 0, nearZ, horizonY, centerX, fov);
+        const nearRight = projectPoint(roadHalfWidth, 0, nearZ, horizonY, centerX, fov);
+        const farLeft = projectPoint(-roadHalfWidth, 0, farZ, horizonY, centerX, fov);
+        const farRight = projectPoint(roadHalfWidth, 0, farZ, horizonY, centerX, fov);
+
+        const roadGrad = ctx.createLinearGradient(0, horizonY, 0, height);
+        roadGrad.addColorStop(0, '#090718');
+        roadGrad.addColorStop(0.35, '#0e0b22');
+        roadGrad.addColorStop(1, '#14102e');
+
+        ctx.beginPath();
+        ctx.moveTo(farLeft.x, farLeft.y);
+        ctx.lineTo(farRight.x, farRight.y);
+        ctx.lineTo(nearRight.x, nearRight.y);
+        ctx.lineTo(nearLeft.x, nearLeft.y);
+        ctx.closePath();
+        ctx.fillStyle = roadGrad;
+        ctx.fill();
+
+        const reflGrad = ctx.createLinearGradient(0, horizonY, 0, height);
+        reflGrad.addColorStop(0, 'rgba(255, 30, 138, 0.16)');
+        reflGrad.addColorStop(0.5, 'rgba(0, 243, 255, 0.08)');
+        reflGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = reflGrad;
+        ctx.fill();
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(0, 243, 255, 0.24)';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(farLeft.x, farLeft.y);
+        ctx.lineTo(nearLeft.x, nearLeft.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#00f3ff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(farLeft.x, farLeft.y);
+        ctx.lineTo(nearLeft.x, nearLeft.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 30, 138, 0.24)';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(farRight.x, farRight.y);
+        ctx.lineTo(nearRight.x, nearRight.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ff1e8a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(farRight.x, farRight.y);
+        ctx.lineTo(nearRight.x, nearRight.y);
+        ctx.stroke();
+        ctx.restore();
+
+        const segmentLength = 65;
+        const offset = worldDistance % segmentLength;
+
+        for (let z = farZ; z > nearZ; z -= segmentLength) {
+          const z1 = z - offset;
+          const z2 = z1 - segmentLength * 0.48;
+          if (z1 <= nearZ) continue;
+
+          const clampedZ2 = Math.max(z2, nearZ);
+          const alpha = Math.min(1, (farZ - z1) / 350);
+
+          [-75, 75].forEach(laneX => {
+            const p1 = projectPoint(laneX, 0, z1, horizonY, centerX, fov);
+            const p2 = projectPoint(laneX, 0, clampedZ2, horizonY, centerX, fov);
+
+            ctx.strokeStyle = `rgba(220, 240, 255, ${alpha * 0.45})`;
+            ctx.lineWidth = Math.max(1, p2.scale * 2.2);
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+          });
+
+          const poleSide = Math.floor((z + worldDistance) / segmentLength) % 2 === 0 ? -1 : 1;
+          const poleBase = projectPoint(poleSide * (roadHalfWidth + 14), 0, z1, horizonY, centerX, fov);
+          const poleTop = projectPoint(poleSide * (roadHalfWidth + 14), 135, z1, horizonY, centerX, fov);
+          const armEnd = projectPoint(poleSide * (roadHalfWidth - 28), 142, z1, horizonY, centerX, fov);
+
+          ctx.strokeStyle = `rgba(110, 130, 190, ${alpha * 0.42})`;
+          ctx.lineWidth = Math.max(1, poleBase.scale * 2.5);
+          ctx.beginPath();
+          ctx.moveTo(poleBase.x, poleBase.y);
+          ctx.lineTo(poleTop.x, poleTop.y);
+          ctx.lineTo(armEnd.x, armEnd.y);
+          ctx.stroke();
+
+          ctx.fillStyle = poleSide < 0
+            ? `rgba(0, 243, 255, ${alpha * 0.85})`
+            : `rgba(255, 190, 11, ${alpha * 0.85})`;
+          ctx.beginPath();
+          ctx.arc(armEnd.x, armEnd.y, Math.max(1.2, poleBase.scale * 3.5), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // 9. RENDERING TODO ITEMS AS LOOPING TOKYO HIGHWAY SIGNS
+      // --------------------------------------------------------------------------
+      function drawTodoRoadSigns(horizonY, centerX, fov) {
+        hitboxes = [];
+
+        if (todos.length === 0) return;
+
+        // Every added todo expands the loop so you pass all signs sequentially
+        const signSpacing = 290;
+        const minLoopLength = 1160;
+        const totalLoopLength = Math.max(minLoopLength, todos.length * signSpacing);
+        const nearClipZ = 34;
+        const farClipZ = 1080;
+
+        const visibleSigns = [];
+
+        todos.forEach((todo, index) => {
+          if (!todo || typeof todo.text !== 'string') return;
+          const basePos = index * signSpacing;
+          const relZ = (basePos - (worldDistance % totalLoopLength) + totalLoopLength) % totalLoopLength;
+
+          if (relZ < nearClipZ && totalLoopLength > farClipZ) {
+            return;
+          }
+          if (relZ >= nearClipZ && relZ <= farClipZ) {
+            visibleSigns.push({ todo, index, z: relZ });
+          }
+        });
+
+        visibleSigns.sort((a, b) => b.z - a.z);
+
+        visibleSigns.forEach(({ todo, index, z }) => {
+          const theme = NEON_THEMES.find(t => t.id === todo.themeId) || NEON_THEMES[0];
+          const isLeft = index % 2 === 0;
+          const side = isLeft ? -1 : 1;
+
+          const roadEdgeX = side * 230;
+          const boardCenterX3D = side * 335;
+          const boardElevation3D = 124;
+
+          const baseProj = projectPoint(roadEdgeX, 0, z, horizonY, centerX, fov);
+          const signProj = projectPoint(boardCenterX3D, boardElevation3D, z, horizonY, centerX, fov);
+
+          const maxBoardW = Math.max(140, width * 0.42);
+          const boardW = Math.min(maxBoardW, Math.max(54, signProj.scale * 245));
+          const boardH = Math.max(24, signProj.scale * 94);
+
+          const halfW = boardW / 2;
+          const marginX = 18;
+          const clampedCenterX = Math.min(
+            width - marginX - halfW,
+            Math.max(marginX + halfW, signProj.x)
+          );
+          const left = clampedCenterX - halfW;
+          const top = signProj.y - boardH / 2;
+
+          const fogAlpha = Math.min(1, Math.max(0, (farClipZ - z) / 220));
+          const isHovered = hoveredSignId === todo.id;
+
+          ctx.save();
+          ctx.globalAlpha = fogAlpha;
+
+          const pillarX = isLeft
+            ? Math.min(baseProj.x + 12, left + boardW * 0.22)
+            : Math.max(baseProj.x - 12, left + boardW * 0.78);
+          ctx.strokeStyle = todo.completed ? '#3b425c' : '#6c7aa6';
+          ctx.lineWidth = Math.max(1.5, signProj.scale * 5.5);
+          ctx.beginPath();
+          ctx.moveTo(baseProj.x, baseProj.y);
+          ctx.lineTo(pillarX, top + boardH);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(pillarX, top + boardH * 0.5);
+          ctx.lineTo(clampedCenterX, top + boardH * 0.5);
+          ctx.stroke();
+
+          const activeColor = todo.completed ? '#4b5563' : theme.hex;
+          const panelFill = todo.completed ? 'rgba(14, 16, 26, 0.88)' : theme.bg;
+
+          if (!todo.completed) {
+            roundRectPath(ctx, left - 2, top - 2, boardW + 4, boardH + 4, Math.max(5, boardH * 0.16));
+            ctx.strokeStyle = hexToRgba(isHovered ? '#ffffff' : activeColor, isHovered ? 0.45 : 0.24);
+            ctx.lineWidth = Math.max(2, signProj.scale * 5);
+            ctx.stroke();
+          }
+
+          roundRectPath(ctx, left, top, boardW, boardH, Math.max(4, boardH * 0.14));
+          ctx.fillStyle = panelFill;
+          ctx.fill();
+
+          ctx.lineWidth = Math.max(1.2, signProj.scale * (isHovered ? 3.2 : 2.2));
+          ctx.strokeStyle = isHovered ? '#ffffff' : activeColor;
+          ctx.stroke();
+
+          if (boardH > 26) {
+            const headerH = boardH * 0.30;
+            ctx.fillStyle = todo.completed
+              ? 'rgba(255,255,255,0.05)'
+              : hexToRgba(theme.hex, 0.22);
+            ctx.fillRect(left + 2, top + 2, boardW - 4, headerH);
+
+            const metaFontSize = Math.max(8, Math.floor(headerH * 0.65));
+            ctx.font = `700 ${metaFontSize}px monospace`;
+            ctx.fillStyle = todo.completed ? '#7b84a8' : theme.hex;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(
+              `SIGN #${String(index + 1).padStart(2, '0')} • ${theme.jp}`,
+              left + boardW * 0.06,
+              top + headerH * 0.55,
+              boardW * 0.88
+            );
+          }
+
+          const mainFontSize = Math.max(9, Math.floor(boardH * 0.29));
+          ctx.font = `700 ${mainFontSize}px Inter, sans-serif`;
+          ctx.fillStyle = todo.completed ? '#8a93b2' : '#ffffff';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+
+          const displayText = todo.completed ? `✓ ${todo.text}` : todo.text;
+          const textX = left + boardW * 0.06;
+          const textY = top + boardH * 0.66;
+          ctx.fillText(displayText, textX, textY, boardW * 0.88);
+
+          if (todo.completed && boardW > 55) {
+            const measured = Math.min(ctx.measureText(displayText).width, boardW * 0.86);
+            ctx.strokeStyle = '#00ff9d';
+            ctx.lineWidth = Math.max(1, signProj.scale * 1.6);
+            ctx.beginPath();
+            ctx.moveTo(textX, textY);
+            ctx.lineTo(textX + measured, textY);
+            ctx.stroke();
+          }
+
+          ctx.restore();
+
+          if (z > 40 && z < 820) {
+            hitboxes.push({
+              id: todo.id,
+              left,
+              top,
+              right: left + boardW,
+              bottom: top + boardH
+            });
+          }
+        });
+      }
+
+      // --------------------------------------------------------------------------
+      // 10. LO-FI NEON CAR RADIO & MINIMAL GEOMETRIC CAR HUD (NO TEXT/BUTTONS)
+      // --------------------------------------------------------------------------
+      function drawLofiRadioAndCarHud(centerX, timestamp) {
+        const hudScale = Math.min(1.08, Math.max(0.72, width / 960));
+        const panelW = Math.min(width - 32, 560 * hudScale);
+        const panelH = 66 * hudScale;
+        const panelX = centerX - panelW / 2;
+        const panelY = height - panelH - 12;
+        const t = timestamp * 0.001;
+
+        ctx.save();
+
+        roundRectPath(ctx, panelX, panelY, panelW, panelH, 16 * hudScale);
+        ctx.fillStyle = 'rgba(8, 6, 20, 0.88)';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(0, 243, 255, 0.32)';
+        ctx.stroke();
+
+        const gaugeZoneW = panelW * 0.22;
+        const leftGaugeX = panelX + 14 * hudScale;
+        const rightGaugeX = panelX + panelW - gaugeZoneW - 14 * hudScale;
+        const innerTop = panelY + 12 * hudScale;
+        const innerH = panelH - 24 * hudScale;
+
+        const speedRatio = 0.58 + Math.sin(t * 1.4) * 0.04;
+        const arcCx = leftGaugeX + gaugeZoneW * 0.36;
+        const arcCy = panelY + panelH * 0.56;
+        const arcR = Math.min(innerH * 0.58, gaugeZoneW * 0.34);
+
+        ctx.lineWidth = 3 * hudScale;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.beginPath();
+        ctx.arc(arcCx, arcCy, arcR, Math.PI * 0.85, Math.PI * 2.15);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#00f3ff';
+        ctx.beginPath();
+        ctx.arc(arcCx, arcCy, arcR, Math.PI * 0.85, Math.PI * (0.85 + 1.3 * speedRatio));
+        ctx.stroke();
+
+        const barX = leftGaugeX + gaugeZoneW * 0.72;
+        const ticks = 6;
+        for (let i = 0; i < ticks; i++) {
+          const lit = (i / ticks) < speedRatio;
+          const ty = innerTop + innerH - ((i + 1) / ticks) * innerH;
+          ctx.fillStyle = lit
+            ? (i >= 4 ? '#ff1e8a' : '#00f3ff')
+            : 'rgba(255, 255, 255, 0.1)';
+          ctx.fillRect(barX, ty, 7 * hudScale, (innerH / ticks) * 0.58);
+        }
+
+        const radioX = leftGaugeX + gaugeZoneW + 10 * hudScale;
+        const radioW = Math.max(60, rightGaugeX - radioX - 10 * hudScale);
+        const radioY = panelY + 9 * hudScale;
+        const radioH = panelH - 18 * hudScale;
+
+        roundRectPath(ctx, radioX, radioY, radioW, radioH, 10 * hudScale);
+        ctx.fillStyle = 'rgba(16, 10, 36, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 30, 138, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        const trackY = radioY + radioH * 0.26;
+        ctx.strokeStyle = 'rgba(255, 190, 11, 0.25)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(radioX + 10 * hudScale, trackY);
+        ctx.lineTo(radioX + radioW - 10 * hudScale, trackY);
+        ctx.stroke();
+
+        const needleNorm = 0.5 + 0.36 * Math.sin(t * 0.28);
+        const needleX = radioX + 12 * hudScale + needleNorm * (radioW - 24 * hudScale);
+        ctx.strokeStyle = '#ffbe0b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(needleX, trackY - 5 * hudScale);
+        ctx.lineTo(needleX, trackY + radioH * 0.62);
+        ctx.stroke();
+
+        const waveBaseY = radioY + radioH * 0.64;
+        const waveAmp = radioH * 0.22;
+        ctx.strokeStyle = '#00f3ff';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        const waveSteps = 28;
+        for (let s = 0; s <= waveSteps; s++) {
+          const frac = s / waveSteps;
+          const wx = radioX + 10 * hudScale + frac * (radioW - 20 * hudScale);
+          const wy =
+            waveBaseY +
+            Math.sin(frac * Math.PI * 4 + t * 3.2) * waveAmp * 0.65 +
+            Math.cos(frac * Math.PI * 7 - t * 2.1) * waveAmp * 0.35;
+          if (s === 0) ctx.moveTo(wx, wy);
+          else ctx.lineTo(wx, wy);
+        }
+        ctx.stroke();
+
+        const vuCount = 8;
+        const vuGap = 3 * hudScale;
+        const vuBarW = Math.max(3, (gaugeZoneW - vuGap * (vuCount - 1)) / vuCount);
+        for (let v = 0; v < vuCount; v++) {
+          const lofiPulse =
+            0.25 +
+            0.75 *
+              Math.abs(
+                Math.sin(t * (1.8 + (v % 3) * 0.65) + v * 0.85)
+              );
+          const vh = Math.max(4, innerH * 0.72 * lofiPulse);
+          const vx = rightGaugeX + v * (vuBarW + vuGap);
+          const vy = innerTop + innerH - vh;
+
+          ctx.fillStyle = v > 5 ? '#ff1e8a' : (v > 2 ? '#ffbe0b' : '#00ff9d');
+          ctx.fillRect(vx, vy, vuBarW, vh);
+        }
+
+        ctx.restore();
+      }
+
+      // --------------------------------------------------------------------------
+      // 11. ATMOSPHERE: MIDNIGHT TOKYO DRIZZLE
+      // --------------------------------------------------------------------------
+      function drawAtmosphereEffects(dt) {
+        ctx.strokeStyle = 'rgba(160, 215, 255, 0.14)';
+        ctx.lineWidth = 1;
+        rainStreaks.forEach(s => {
+          s.y += s.speed * dt;
+          s.x -= 0.06 * dt;
+          if (s.y > 1) {
+            s.y = -0.05;
+            s.x = Math.random();
+          }
+          if (s.x < 0) s.x += 1;
+
+          const px = s.x * width;
+          const py = s.y * height;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(px - 2, py + s.len);
+          ctx.stroke();
+        });
+      }
+
+      // --------------------------------------------------------------------------
+      // 12. CANVAS UTILITY HELPERS
+      // --------------------------------------------------------------------------
+      function roundRectPath(context, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        context.beginPath();
+        context.moveTo(x + radius, y);
+        context.arcTo(x + w, y, x + w, y + h, radius);
+        context.arcTo(x + w, y + h, x, y + h, radius);
+        context.arcTo(x, y + h, x, y, radius);
+        context.arcTo(x, y, x + w, y, radius);
+        context.closePath();
+      }
+
+      function hexToRgba(hex, alpha) {
+        const clean = hex.replace('#', '');
+        const num = parseInt(clean, 16);
+        const r = (num >> 16) & 255;
+        const g = (num >> 8) & 255;
+        const b = num & 255;
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      // --------------------------------------------------------------------------
+      // 13. EVENT LISTENERS (MOUSE, TOUCH, KEYBOARD SHORTCUTS)
+      // --------------------------------------------------------------------------
+      btnAddTodo.addEventListener('click', openAddModal);
+      btnCloseModal.addEventListener('click', closeAddModal);
+
+      addModal.addEventListener('click', (e) => {
+        if (e.target === addModal) closeAddModal();
+      });
+
+      addTodoForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = todoInput.value;
+        if (val.trim()) {
+          addTodoItem(val, selectedThemeId);
+          closeAddModal();
+        }
+      });
+
+      btnDrawerToggle.addEventListener('click', () => {
+        todoDrawer.classList.toggle('hidden');
+      });
+
+      btnClearAll.addEventListener('click', () => {
+        if (todos.length > 0) {
+          clearAllTodos();
+        }
+      });
+
+      function findSignAtPoint(clientX, clientY) {
+        for (let i = hitboxes.length - 1; i >= 0; i--) {
+          const box = hitboxes[i];
+          if (
+            clientX >= box.left - 6 &&
+            clientX <= box.right + 6 &&
+            clientY >= box.top - 6 &&
+            clientY <= box.bottom + 6
+          ) {
+            return box.id;
+          }
+        }
+        return null;
+      }
+
+      canvas.addEventListener('mousemove', (e) => {
+        const hitId = findSignAtPoint(e.clientX, e.clientY);
+        hoveredSignId = hitId;
+        canvas.style.cursor = hitId ? 'pointer' : 'default';
+      });
+
+      canvas.addEventListener('click', (e) => {
+        const hitId = findSignAtPoint(e.clientX, e.clientY);
+        if (hitId) {
+          toggleTodoCompleted(hitId);
+        } else if (!todoDrawer.classList.contains('hidden')) {
+          todoDrawer.classList.add('hidden');
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        const modalOpen = !addModal.classList.contains('hidden');
+
+        if (e.key === 'Escape') {
+          if (modalOpen) closeAddModal();
+          else if (!todoDrawer.classList.contains('hidden')) todoDrawer.classList.add('hidden');
+          return;
+        }
+
+        if (modalOpen) return;
+
+        if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+          return;
+        }
+
+        if (e.key === '+' || e.key === '=' || e.key.toLowerCase() === 'n') {
+          e.preventDefault();
+          openAddModal();
+        }
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      // --------------------------------------------------------------------------
+      // 14. INITIALIZATION BOOTSTRAP
+      // --------------------------------------------------------------------------
+      function bootApp() {
+        // Sound engine always runs first before state, UI, canvas, or animation loop
+        ensureRainSoundStartedFirst();
+        todos = loadTodos();
+        selectedThemeId = loadSelectedTheme();
+        resizeCanvas();
+        initSkyline();
+        initColorSwatches();
+        renderTodoDrawer();
+        updateHudCounters();
+        lastTimestamp = performance.now();
+        requestAnimationFrame(renderFrame);
+      }
+
+      ensureRainSoundStartedFirst();
+
+      if (document.readyState === 'complete' || document.readyState === 'interactive') {
+        bootApp();
+      } else {
+        window.addEventListener('DOMContentLoaded', () => {
+          ensureRainSoundStartedFirst();
+          bootApp();
+        }, { once: true });
+      }
+    })();
+  </script>
+</body>
+</html>
